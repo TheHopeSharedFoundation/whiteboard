@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Shared Whiteboard</title>
+<style>
+:root{color-scheme:light;--ink:#1f2430;--soft:#5b6475;--line:#d5dae3;--panel:#fff;--accent:#1d5fd1;--tint:#e6eefb;
+  --shadow:0 1px 2px rgba(31,36,48,.10),0 6px 20px rgba(31,36,48,.10);
+  font-family:"Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#fff}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#over{pointer-events:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.ib{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;flex:none}
+.ib svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib:hover{background:#f0f3f8}
+.ib[aria-pressed=true]{background:var(--accent);color:#fff}
+.ib:disabled{opacity:.3;cursor:default;background:none}
+.sep{width:1px;height:24px;background:var(--line);flex:none;margin:0 4px}
+
+#menuBtnWrap{left:12px;top:12px;padding:4px;display:flex}
+#menu{left:12px;top:68px;padding:6px;width:248px}
+#menu button{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:8px}
+#menu button:hover{background:#f0f3f8}
+#menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+#menu .lab{padding:8px 12px 4px;font-size:13px;color:var(--soft)}
+#bgs{display:flex;gap:4px;padding:0 8px 6px}
+#bgs button{flex:1;text-align:center;padding:7px 0;font-size:14px}
+#bgs [aria-pressed=true]{background:var(--tint);color:var(--accent);font-weight:600}
+
+#top{right:12px;top:12px;padding:4px;display:flex;align-items:center;gap:4px}
+#status{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:8px;font-weight:600;font-size:15px;white-space:nowrap}
+#status:hover{background:#f0f3f8}
+#dot{width:9px;height:9px;border-radius:50%;background:#e8a10a;flex:none}
+#dot.on{background:#14854a}#dot.off{background:#d92d3a}
+#share{right:12px;top:68px;width:304px;padding:16px}
+#share h2{margin:0 0 4px;font-size:17px}
+#share p{margin:0 0 12px;font-size:14px;line-height:1.45;color:var(--soft)}
+#code{font:600 30px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;padding:14px 0;text-align:center;background:var(--tint);color:#174ca8;border-radius:8px;margin-bottom:10px;user-select:all;-webkit-user-select:all}
+#people{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);font-size:15px}
+#people li{display:flex;align-items:center;gap:8px;padding:4px 0;overflow-wrap:anywhere}
+#people i{width:11px;height:11px;border-radius:50%;flex:none}
+
+#people .rm{margin-left:auto;padding:5px 10px;border-radius:6px;font-size:14px;color:#a81f2b;flex:none}
+#people .rm:hover{background:#fbeaec}
+#knock{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:4;display:grid;gap:8px;width:min(400px,calc(100vw - 24px))}
+#knock>div{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:14px}
+#knock p{margin:0 0 12px;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+#knock small{display:block;margin-top:3px;font-size:14px;font-weight:400;color:#a81f2b}
+#knock .acts{display:flex;gap:8px}
+@media(max-width:820px){#knock{top:72px}}
+.btn{padding:11px 16px;border-radius:8px;background:var(--accent);color:#fff;font-weight:600;width:100%}
+.btn:hover{background:#174ca8}
+.btn.quiet{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.quiet:hover{background:#f0f3f8}
+.btn:disabled{opacity:.6;cursor:default}
+
+#tray{left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);max-width:calc(100vw - 16px)}
+.row{display:flex;align-items:center;gap:2px;padding:4px;overflow-x:auto;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+#opts{border-bottom:1px solid var(--line);justify-content:safe center;gap:4px}
+.sw{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:none;padding:0}
+.sw i{width:20px;height:20px;border-radius:50%;background:var(--c)}
+.sw[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--c)}
+.sz{width:36px;height:32px;border-radius:8px;display:grid;place-items:center;flex:none}
+.sz i{background:var(--ink);border-radius:50%}
+.sz[aria-pressed=true]{background:var(--tint)}.sz[aria-pressed=true] i{background:var(--accent)}
+#custom{width:32px;height:32px;padding:4px;border:0;background:none;cursor:pointer;flex:none}
+#locked{padding:8px 14px 4px;font-size:14px;color:var(--soft);text-align:center}
+#zoom{right:12px;bottom:12px;padding:4px;display:flex;align-items:center}
+#zoomPct{min-width:56px;height:40px;font-size:14px;border-radius:8px;font-variant-numeric:tabular-nums}
+#zoomPct:hover{background:#f0f3f8}
+
+#edit{position:fixed;transform-origin:0 0;border:0;outline:1.5px dashed var(--accent);background:transparent;resize:none;overflow:hidden;padding:0;margin:0;white-space:pre;font-family:Arial,Helvetica,sans-serif;line-height:1.25}
+#edit.note{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;outline-style:solid}
+#toast{position:fixed;left:50%;bottom:132px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:15px;max-width:calc(100vw - 32px);z-index:9}
+
+#home{position:fixed;inset:0;z-index:5;overflow:auto;background:#fff radial-gradient(#ccd3df 1.2px,transparent 1.3px) 0 0/26px 26px;display:grid;place-items:center;padding:20px}
+#card{width:100%;max-width:400px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:26px}
+#card svg.mark{display:block;width:170px;height:34px;margin:0 0 8px -4px}
+#card h1{margin:0 0 20px;font-size:27px;line-height:1.15;letter-spacing:-.01em;text-wrap:balance}
+#card label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+#card input{width:100%;padding:11px 12px;border:1px solid #aeb6c5;border-radius:8px;background:#fff;font-size:16px}
+#card section{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
+#card section .btn+.btn{margin-top:8px}
+#joinRow{display:flex;gap:8px}
+#joinRow .btn{width:auto}
+#codeIn{text-transform:uppercase;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em}
+#homeMsg{margin:14px 0 0;font-size:14px;line-height:1.45;color:#a81f2b}
+#homeMsg.info{color:var(--soft)}
+@media(max-width:820px){#zoom{display:none}.ib{width:42px;height:42px}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Whiteboard drawing area"></canvas>
+<canvas id="over" aria-hidden="true"></canvas>
+
+<div id="ui" hidden>
+  <div class="panel" id="menuBtnWrap"><button class="ib" id="menuBtn" title="Board menu" aria-label="Board menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+  <div class="panel" id="menu" hidden>
+    <div class="lab">Paper</div>
+    <div id="bgs"><button data-bg="plain">Plain</button><button data-bg="dots">Dots</button><button data-bg="grid">Grid</button><button data-bg="lines">Lines</button></div>
+    <hr>
+    <button data-m="image">Add an image…</button>
+    <button data-m="png">Download as picture</button>
+    <button data-m="save">Save board to a file</button>
+    <button data-m="open" class="host">Open a saved board…</button>
+    <hr class="host">
+    <button data-m="view" class="host">Bring everyone to my view</button>
+    <button data-m="lock" class="host" id="lockBtn">Pause student drawing</button>
+    <button data-m="clear" class="host">Clear the board</button>
+    <hr>
+    <button data-m="leave">Leave board</button>
+  </div>
+
+  <div class="panel" id="top"><button id="status" aria-expanded="false"><span id="dot"></span><span id="statusTxt">Connecting…</span></button></div>
+  <div class="panel" id="share" hidden>
+    <div id="hostShare">
+      <h2>Invite your student</h2>
+      <p id="shareHelp">Send them this file and the code below. They open the file and enter the code, then you let them in.</p>
+      <div id="code"></div>
+      <button class="btn" id="copyBtn">Copy code</button>
+    </div>
+    <ul id="people" aria-label="People on this board"></ul>
+  </div>
+
+  <div class="panel" id="tray">
+    <div id="locked" hidden>Drawing is paused by your teacher.</div>
+    <div class="row" id="opts"></div>
+    <div class="row" id="tools" role="toolbar" aria-label="Drawing tools"></div>
+  </div>
+  <div class="panel" id="zoom">
+    <button class="ib" id="zOut" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="zoomPct" title="Fit everything on screen">100%</button>
+    <button class="ib" id="zIn" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  </div>
+</div>
+<div id="knock" role="region" aria-label="Requests to join" aria-live="assertive"></div>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="imgFile" accept="image/*" hidden>
+<input type="file" id="boardFile" accept=".json,application/json" hidden>
+
+<div id="home"><div id="card">
+  <svg class="mark" viewBox="0 0 170 34" aria-hidden="true" fill="none" stroke-linecap="round" stroke-width="5"><path stroke="#1d5fd1" d="M6 22C20 4 28 4 30 14s8 14 20 2 18-8 20 0 8 10 18 4"/><path stroke="#e8710a" d="M88 20c12-8 14-14 24-10s4 16 16 12 14-16 34-12"/></svg>
+  <h1>Draw together on one whiteboard</h1>
+  <label for="nameIn">Your name</label>
+  <input id="nameIn" maxlength="24" autocomplete="off">
+  <section>
+    <button class="btn" id="startBtn">Start a new board</button>
+    <button class="btn quiet" id="contBtn" hidden>Continue my last board</button>
+  </section>
+  <section>
+    <label for="codeIn">Have a code? Join a board</label>
+    <form id="joinRow"><input id="codeIn" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH"><button class="btn quiet" id="joinBtn">Join</button></form>
+  </section>
+  <p id="homeMsg" role="alert" hidden></p>
+</div></div>
+
+<script>
+"use strict";
+/* ───────── settings you may want to change ───────── */
+const BROKER = "wss://0.peerjs.com/peerjs";           // introduces the two browsers; drawings do not pass through it
+const ICE = [
+  {urls:["stun:stun.l.google.com:19302","stun:stun.cloudflare.com:3478"]},
+  {urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}
+];
+const INKS = ["#1f2430","#1d5fd1","#d92d3a","#14854a","#e8710a","#7b3fc4","#d6388f","#0e8c97"];
+
+/* ───────── helpers ───────── */
+const $ = id => document.getElementById(id);
+const rid = (n=12) => { const a="abcdefghijkmnpqrstuvwxyz23456789"; return [...crypto.getRandomValues(new Uint8Array(n))].map(b=>a[b%a.length]).join(""); };
+const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
+const store = { get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}} };
+let toastT; function toast(s,ms=3500){ $("toast").textContent=s; $("toast").hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>$("toast").hidden=true,ms); }
+
+/* ───────── shared state: every object is last-writer-wins on (v, by) ───────── */
+const me = rid(10);
+let myName = "", isHost = false, room = "", started = false;
+let S = new Map();                       // id -> object (deleted ones stay as {del:true})
+let myColor = INKS[1+(me.charCodeAt(0)+me.charCodeAt(1))%(INKS.length-1)];
+const view = {x:0,y:0,s:1};              // world point at screen centre, and scale
+const newer = (a,b) => a.v>b.v || (a.v===b.v && a.by>b.by);
+const alive = o => o && !o.del && o.type!=="meta";
+let sorted = null;
+const list = () => sorted || (sorted=[...S.values()].filter(alive).sort((a,b)=>a.z-b.z||(a.id<b.id?-1:1)));
+const topZ = () => { let z=0; for(const o of S.values()) if(o.z>z) z=o.z; return z+1; };
+const meta = (id,def) => { const m=S.get(id); return m&&!m.del ? m.val : def; };
+
+const num = (v,d=0) => Number.isFinite(v)?v:d;
+function clean(o){                       // rebuild anything received from outside from known fields only
+  if(!o||typeof o!=="object"||typeof o.id!=="string"||o.id.length>40||!Number.isFinite(o.v)) return null;
+  const r={id:o.id,v:o.v,by:String(o.by||"").slice(0,20),type:o.type,z:num(o.z)};
+  if(o.del){r.del=true;return r}
+  if(o.type==="meta"){r.val=typeof o.val==="boolean"?o.val:String(o.val).slice(0,20);return r}
+  r.x=num(o.x);r.y=num(o.y);r.k=clamp(num(o.k,1),.01,100);
+  r.c=/^#[0-9a-f]{6}$/i.test(o.c)?o.c:INKS[0]; r.w=clamp(num(o.w,4),.5,200);
+  switch(o.type){
+    case"pen":case"hl": if(!Array.isArray(o.pts)||o.pts.length<2) return null; r.pts=o.pts.map(n=>num(n)); if(r.pts.length%2) r.pts.pop(); return r;
+    case"line":case"arrow":case"rect":case"ell": r.dx=num(o.dx);r.dy=num(o.dy);return r;
+    case"text":case"note": r.text=String(o.text??"").slice(0,5000);return r;
+    case"img": if(typeof o.src!=="string"||!/^data:image\/(png|jpeg|webp|gif);base64,/.test(o.src)) return null; r.src=o.src;r.dx=num(o.dx,100);r.dy=num(o.dy,100);return r;
+  }
+  return null;
+}
+function touch(){ sorted=null; dirty(); saveSoon(); }
+function put(o,send=true){ const c=S.get(o.id); o.v=(c?c.v:0)+1; o.by=me; S.set(o.id,o); touch(); if(send) net.send({t:"set",o:[o]}); return o; }
+function putMany(a){ a.forEach(o=>put(o,false)); for(const o of a) net.send({t:"set",o:[o]}); }
+function setMeta(id,val){ put({id,type:"meta",z:0,val}); syncMeta(); }
+function receive(arr){
+  if(!Array.isArray(arr)) return [];
+  const ok=[]; for(const raw of arr){ const o=clean(raw); if(!o) continue; const c=S.get(o.id); if(!c||newer(o,c)){ S.set(o.id,o); ok.push(o); } }
+  if(ok.length){ touch(); if(ok.some(o=>o.type==="meta")) syncMeta(); for(const id of [...sel]) if(!alive(S.get(id))) sel.delete(id); }
+  return ok;
+}
+
+/* ───────── undo (only your own actions) ───────── */
+let undoS=[],redoS=[];
+const snap = o => alive(o)?{...o}:null;
+function record(ch){ if(!ch.length) return; undoS.push(ch); if(undoS.length>200) undoS.shift(); redoS=[]; syncBtns(); }
+function step(from,to,key){ if(!canEdit()) return; commitEdit(); const ch=from.pop(); if(!ch) return; to.push(ch); sel.clear();
+  putMany(ch.map(c=>c[key]?{...c[key]}:{id:c.id,type:"x",z:0,del:true})); syncBtns(); }
+const undo=()=>step(undoS,redoS,"a"), redo=()=>step(redoS,undoS,"b");
+function removeIds(ids){ const ch=[]; for(const id of ids){ const o=S.get(id); if(alive(o)) ch.push({id,a:snap(o),b:null}); }
+  putMany(ch.map(c=>({id:c.id,type:"x",z:0,del:true}))); sel.clear(); record(ch); return ch.length; }
+
+/* ───────── geometry ───────── */
+const cache=new WeakMap(), imgs=new Map(), mctx=document.createElement("canvas").getContext("2d");
+const FONT="Arial, Helvetica, sans-serif", NOTE=200, NPAD=14;
+const fsize=o=>o.w;                      // text objects store font size in w
+function wrap(ctx,text,max){ const out=[]; for(const para of text.split("\n")){ let line="";
+    for(let word of para.split(/(?<=\s)/)){ if(line&&ctx.measureText((line+word).trimEnd()).width>max){out.push(line);line=""}
+      while(ctx.measureText(word.trimEnd()).width>max){ let n=word.length; while(n>1&&ctx.measureText(word.slice(0,n)).width>max) n--; out.push(word.slice(0,n)); word=word.slice(n); }
+      line+=word; } out.push(line); } return out; }
+function geo(o){
+  let g=cache.get(o); if(g) return g; g={};
+  if(o.pts){ const p=o.pts,h=o.w/2; let a=1e9,b=1e9,c=-1e9,d=-1e9; for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}
+    g.box=[a-h,b-h,c+h,d+h]; const q=g.path=new Path2D(); q.moveTo(p[0],p[1]);
+    if(p.length<=4) q.lineTo(p[p.length-2]+.01,p[p.length-1]);
+    else { let i=2; for(;i<p.length-2;i+=2) q.quadraticCurveTo(p[i],p[i+1],(p[i]+p[i+2])/2,(p[i+1]+p[i+3])/2); q.lineTo(p[i],p[i+1]); } }
+  else if(o.type==="text"){ mctx.font=fsize(o)+"px "+FONT; g.lines=o.text.split("\n"); g.box=[0,0,Math.max(10,...g.lines.map(l=>mctx.measureText(l).width)),g.lines.length*fsize(o)*1.25]; }
+  else if(o.type==="note"){ let f=22; do{ mctx.font=f+"px "+FONT; g.lines=wrap(mctx,o.text,NOTE-2*NPAD); }while(g.lines.length*f*1.25>NOTE-2*NPAD&&(f-=2)>6); g.f=f; g.box=[0,0,NOTE,NOTE]; }
+  else { const h=o.type==="img"?0:o.w/2+(o.type==="arrow"?o.w*2:0); g.box=[Math.min(0,o.dx)-h,Math.min(0,o.dy)-h,Math.max(0,o.dx)+h,Math.max(0,o.dy)+h]; }
+  cache.set(o,g); return g;
+}
+const wbox=o=>{const b=geo(o).box;return[o.x+b[0]*o.k,o.y+b[1]*o.k,o.x+b[2]*o.k,o.y+b[3]*o.k]};
+function union(arr){ if(!arr.length) return null; const r=[1e12,1e12,-1e12,-1e12]; for(const o of arr){const b=wbox(o);r[0]=Math.min(r[0],b[0]);r[1]=Math.min(r[1],b[1]);r[2]=Math.max(r[2],b[2]);r[3]=Math.max(r[3],b[3])} return r; }
+const segD=(px,py,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?clamp(((px-ax)*dx+(py-ay)*dy)/l,0,1):0;return Math.hypot(px-ax-t*dx,py-ay-t*dy)};
+function hit(o,wx,wy,tol){
+  const b=wbox(o); if(wx<b[0]-tol||wy<b[1]-tol||wx>b[2]+tol||wy>b[3]+tol) return false;
+  const x=(wx-o.x)/o.k,y=(wy-o.y)/o.k,t=tol/o.k+o.w/2;
+  if(o.pts){ const p=o.pts; if(p.length===2) return Math.hypot(x-p[0],y-p[1])<=t; for(let i=2;i<p.length;i+=2) if(segD(x,y,p[i-2],p[i-1],p[i],p[i+1])<=t) return true; return false; }
+  if(o.type==="line"||o.type==="arrow") return segD(x,y,0,0,o.dx,o.dy)<=t;
+  if(o.type==="rect") return Math.min(segD(x,y,0,0,o.dx,0),segD(x,y,0,0,0,o.dy),segD(x,y,o.dx,0,o.dx,o.dy),segD(x,y,0,o.dy,o.dx,o.dy))<=t;
+  if(o.type==="ell"){ const rx=Math.abs(o.dx/2)||1,ry=Math.abs(o.dy/2)||1; return Math.abs(Math.hypot((x-o.dx/2)/rx,(y-o.dy/2)/ry)-1)*Math.min(rx,ry)<=t; }
+  return true;
+}
+const pick=(x,y)=>{const l=list();for(let i=l.length-1;i>=0;i--) if(hit(l[i],x,y,8/view.s)) return l[i];return null};
+
+/* ───────── drawing ───────── */
+const cv=$("cv"),ctx=cv.getContext("2d"),ov=$("over"),octx=ov.getContext("2d");
+let W=0,H=0,D=1,need=true;
+const dirty=()=>{need=true};
+function resize(){ W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2.5); for(const c of[cv,ov]){c.width=W*D;c.height=H*D} dirty(); placeEdit(); }
+addEventListener("resize",resize);
+const toW=(sx,sy)=>[(sx-W/2)/view.s+view.x,(sy-H/2)/view.s+view.y], toS=(x,y)=>[(x-view.x)*view.s+W/2,(y-view.y)*view.s+H/2];
+const noteFill=c=>{ if(c===INKS[0]) return "#fff1a8"; const n=parseInt(c.slice(1),16),m=v=>Math.round(v+(255-v)*.76); return `rgb(${m(n>>16)},${m(n>>8&255)},${m(n&255)})`; };
+function paint(c,o){
+  const g=geo(o); c.save(); c.translate(o.x,o.y); c.scale(o.k,o.k);
+  c.strokeStyle=c.fillStyle=o.c; c.lineWidth=o.w; c.lineCap=c.lineJoin="round";
+  if(o.type==="pen") c.stroke(g.path);
+  else if(o.type==="hl"){ c.globalAlpha=.35; c.globalCompositeOperation="multiply"; c.stroke(g.path); }
+  else if(o.type==="line"||o.type==="arrow"){ c.beginPath(); c.moveTo(0,0); c.lineTo(o.dx,o.dy);
+    if(o.type==="arrow"){ const a=Math.atan2(o.dy,o.dx),l=Math.min(10+o.w*2.5,Math.hypot(o.dx,o.dy)||1); for(const d of[-.5,.5]){c.moveTo(o.dx,o.dy);c.lineTo(o.dx-l*Math.cos(a+d),o.dy-l*Math.sin(a+d))} } c.stroke(); }
+  else if(o.type==="rect") c.strokeRect(0,0,o.dx,o.dy);
+  else if(o.type==="ell"){ c.beginPath(); c.ellipse(o.dx/2,o.dy/2,Math.abs(o.dx/2),Math.abs(o.dy/2),0,0,7); c.stroke(); }
+  else if(o.type==="text"){ c.font=fsize(o)+"px "+FONT; c.textBaseline="middle"; g.lines.forEach((l,i)=>c.fillText(l,0,(i+.5)*fsize(o)*1.25)); }
+  else if(o.type==="note"){ c.save(); c.shadowColor="rgba(31,36,48,.22)"; c.shadowBlur=8*D; c.shadowOffsetY=2*D; c.fillStyle=noteFill(o.c); c.fillRect(0,0,NOTE,NOTE); c.restore();
+    c.fillStyle=INKS[0]; c.font=g.f+"px "+FONT; c.textBaseline="middle"; g.lines.forEach((l,i)=>c.fillText(l,NPAD,NPAD+(i+.5)*g.f*1.25)); }
+  else if(o.type==="img"){ let e=imgs.get(o.id); if(!e||e.src!==o.src){ const el=new Image(); e={src:o.src,el}; imgs.set(o.id,e); el.onload=dirty; el.src=o.src; } if(e.el.complete&&e.el.naturalWidth) c.drawImage(e.el,0,0,o.dx,o.dy); }
+  c.restore();
+}
+function paper(){
+  const bg=meta("_bg","dots"); if(bg==="plain") return; let g=32*view.s; while(g<16) g*=4;
+  const [ox,oy]=toS(0,0),x0=((ox%g)+g)%g,y0=((oy%g)+g)%g;
+  if(bg==="dots"){ ctx.fillStyle="#c3cad6"; const r=clamp(1.1*view.s,1,2); for(let x=x0;x<W;x+=g) for(let y=y0;y<H;y+=g) ctx.fillRect(x-r/2,y-r/2,r,r); return; }
+  ctx.strokeStyle=bg==="grid"?"#dfe5ee":"#cfdcf0"; ctx.lineWidth=1; ctx.beginPath();
+  for(let y=y0;y<H;y+=g){ctx.moveTo(0,Math.round(y)+.5);ctx.lineTo(W,Math.round(y)+.5)}
+  if(bg==="grid") for(let x=x0;x<W;x+=g){ctx.moveTo(Math.round(x)+.5,0);ctx.lineTo(Math.round(x)+.5,H)}
+  ctx.stroke();
+}
+function frame(){
+  requestAnimationFrame(frame); if(!started) return;
+  if(need){ need=false; ctx.setTransform(D,0,0,D,0,0); ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H); paper();
+    ctx.translate(W/2,H/2); ctx.scale(view.s,view.s); ctx.translate(-view.x,-view.y);
+    const [x0,y0]=toW(0,0),[x1,y1]=toW(W,H);
+    for(const o of list()){ if(editing&&editing.id===o.id) continue; const b=wbox(o); if(b[2]<x0||b[3]<y0||b[0]>x1||b[1]>y1) continue; paint(ctx,o); }
+    $("zoomPct").textContent=Math.round(view.s*100)+"%"; overNeed=true; }
+  if(overNeed||trails.size) drawOver();
+}
+let overNeed=true; const trails=new Map();   // laser trails: person -> [{x,y,t}]
+function drawOver(){
+  overNeed=false; const c=octx,now=performance.now(); c.setTransform(D,0,0,D,0,0); c.clearRect(0,0,W,H);
+  if(sel.size){ const b=selBox(); if(b){ const [x,y]=toS(b[0],b[1]),[X,Y]=toS(b[2],b[3]); c.strokeStyle="#1d5fd1"; c.lineWidth=1.5; c.strokeRect(x-5,y-5,X-x+10,Y-y+10); c.fillStyle="#fff"; c.beginPath(); c.arc(X+5,Y+5,6,0,7); c.fill(); c.stroke(); } }
+  if(act&&act.kind==="marquee"){ const a=toS(act.x,act.y),b=toS(act.cx,act.cy); c.fillStyle="rgba(29,95,209,.08)"; c.strokeStyle="#1d5fd1"; c.lineWidth=1; c.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]); c.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]); }
+  if(tool==="erase"&&hover&&canEdit()){ c.strokeStyle="#5b6475"; c.lineWidth=1.5; c.beginPath(); c.arc(hover[0],hover[1],10,0,7); c.stroke(); }
+  for(const [id,t] of trails){ while(t.length&&now-t[0].t>900) t.shift(); if(!t.length){trails.delete(id);overNeed=true;continue}
+    c.strokeStyle="#e0162b"; c.lineCap="round"; for(let i=1;i<t.length;i++){ if(t[i].t-t[i-1].t>250) continue; const f=1-(now-t[i].t)/900,a=toS(t[i-1].x,t[i-1].y),b=toS(t[i].x,t[i].y); c.globalAlpha=f; c.lineWidth=2+4*f; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); }
+    const l=t[t.length-1],p=toS(l.x,l.y); c.globalAlpha=1-(now-l.t)/900; c.fillStyle="#e0162b"; c.beginPath(); c.arc(p[0],p[1],5,0,7); c.fill(); c.globalAlpha=1; }
+  c.font="600 13px 'Avenir Next','Segoe UI',system-ui,sans-serif"; c.textBaseline="middle";
+  for(const p of people.values()){ if(p.id===me||!p.cur||p.cur.laser) continue; const [x,y]=toS(p.cur.x,p.cur.y); if(x<-50||y<-50||x>W+50||y>H+50) continue;
+    c.fillStyle=p.color; c.strokeStyle="#fff"; c.lineWidth=1.5; c.beginPath(); c.moveTo(x,y); c.lineTo(x+5,y+16); c.lineTo(x+8.5,y+9.5); c.lineTo(x+16,y+8); c.closePath(); c.fill(); c.stroke();
+    const w=c.measureText(p.name).width+14; c.beginPath(); if(c.roundRect) c.roundRect(x+13,y+15,w,22,6); else c.rect(x+13,y+15,w,22); c.fill(); c.fillStyle="#fff"; c.fillText(p.name,x+20,y+26.5); }
+}
+
+/* ───────── tools ───────── */
+const TOOLS=[
+ ["select","Select and move","V",'<path d="M5 3l6.5 17 2.3-7.2L21 10.500z"/>'],
+ ["hand","Move around the board","M",'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>'],0,
+ ["pen","Pen","P",'<path d="M4 20l1-4.500L16.500 4a2 2 0 013 0l.5.5a2 2 0 010 3L8.500 19z"/><path d="M14 6.500l3.500 3.500"/>'],
+ ["hl","Highlighter","H",'<path d="M9 14l-3 3 1 3h4l2-2M9 14l7-10 5 4-8 10z"/><path d="M3 21h4"/>'],
+ ["erase","Eraser (removes whole strokes)","E",'<path d="M8 20l-4.500-4.500a1.500 1.500 0 010-2L13 4l7 7-9 9z"/><path d="M8.500 8.500l7 7M8 20h12"/>'],0,
+ ["line","Line","L",'<path d="M5 19L19 5"/>'],
+ ["arrow","Arrow","A",'<path d="M5 19L19 5M10 5h9v9"/>'],
+ ["rect","Rectangle","R",'<rect x="4" y="6" width="16" height="12" rx="1"/>'],
+ ["ell","Ellipse","O",'<ellipse cx="12" cy="12" rx="8.500" ry="7"/>'],0,
+ ["text","Text","T",'<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'],
+ ["note","Sticky note","N",'<path d="M4 4h16v10l-6 6H4zM20 14h-6v6"/>'],
+ ["laser","Laser pointer","K",'<circle cx="12" cy="12" r="2.500"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/>'],
+];
+let tool="pen",color=INKS[0],size=1; const sel=new Set();
+const SIZES={pen:[3,6,12],hl:[14,24,40],text:[20,32,52]};
+const curW=()=>(SIZES[tool]||SIZES.pen)[size];
+const canEdit=()=>isHost||!meta("_lock",false);
+const needsEdit=t=>t!=="hand"&&t!=="laser";
+function mk(tag,cls,html,attrs){const e=document.createElement(tag);e.className=cls;e.innerHTML=html;for(const k in attrs)e.setAttribute(k,attrs[k]);return e}
+for(const t of TOOLS){ if(!t){$("tools").append(mk("span","sep","",{}));continue} const b=mk("button","ib",`<svg viewBox="0 0 24 24">${t[3]}</svg>`,{title:`${t[1]} — ${t[2]}`,"aria-label":t[1],"data-tool":t[0]}); b.onclick=()=>setTool(t[0]); $("tools").append(b); }
+const uB=mk("button","ib",'<svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3"/></svg>',{title:"Undo","aria-label":"Undo"}),rB=mk("button","ib",'<svg viewBox="0 0 24 24"><path d="M16 5l4 4-4 4M20 9H10a5 5 0 000 10h3"/></svg>',{title:"Redo","aria-label":"Redo"});
+uB.onclick=undo; rB.onclick=redo; $("menuBtnWrap").append(uB,rB);
+const NAMES=["Black","Blue","Red","Green","Orange","Purple","Pink","Teal"];
+INKS.forEach((c,i)=>{const b=mk("button","sw","<i></i>",{title:NAMES[i],"aria-label":NAMES[i],"data-c":c});b.style.setProperty("--c",c);b.onclick=()=>setColor(c);$("opts").append(b)});
+const cust=mk("input","","",{type:"color",id:"custom",title:"Any colour","aria-label":"Any colour",value:"#8a5a2b"}); cust.oninput=()=>setColor(cust.value); $("opts").append(cust,mk("span","sep","",{}));
+["Thin","Medium","Thick"].forEach((n,i)=>{const b=mk("button","sz",`<i style="width:${[5,9,15][i]}px;height:${[5,9,15][i]}px"></i>`,{title:n,"aria-label":n,"data-s":i});b.onclick=()=>{size=i;restyle({size:i});syncBtns()};$("opts").append(b)});
+const delB=mk("button","ib",'<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>',{title:"Delete selection","aria-label":"Delete selection"}); delB.onclick=()=>removeIds([...sel]); $("opts").append(delB);
+function setColor(c){color=c;restyle({c});if(editing){editing.c=c;placeEdit()}syncBtns()}
+function restyle(p){ if(!sel.size||!canEdit()) return; const ch=[];
+  for(const id of sel){ const o=S.get(id); if(!alive(o)||o.type==="img") continue; const n={...o}; if(p.c) n.c=p.c; if(p.size!==undefined&&o.type!=="note") n.w=(SIZES[o.type]||SIZES.pen)[p.size]; ch.push({id,a:snap(o),b:n}); }
+  putMany(ch.map(c=>({...c.b}))); record(ch); }
+function setTool(t){ if(needsEdit(t)&&!canEdit()) return; commitEdit(); tool=t; if(t!=="select") sel.clear(); cv.style.cursor={select:"default",hand:"grab",erase:"none",text:"text"}[t]||"crosshair"; syncBtns(); }
+function syncBtns(){
+  const ed=canEdit(); $("locked").hidden=ed;
+  document.querySelectorAll("[data-tool]").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.tool===tool);b.disabled=needsEdit(b.dataset.tool)&&!ed});
+  document.querySelectorAll("[data-c]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.c===color));
+  document.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.s===size));
+  $("opts").hidden=!ed||["hand","laser","erase"].includes(tool)||(tool==="select"&&!sel.size);
+  delB.hidden=!sel.size; uB.disabled=!undoS.length||!ed; rB.disabled=!redoS.length||!ed; overNeed=true;
+}
+function syncMeta(){ const l=meta("_lock",false),bg=meta("_bg","dots"); $("lockBtn").textContent=l?"Let students draw again":"Pause student drawing";
+  document.querySelectorAll("[data-bg]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.bg===bg));
+  if(!canEdit()){ if(act) endAct(); commitEdit(); sel.clear(); if(needsEdit(tool)) tool="hand"; } syncBtns(); dirty(); }
+
+/* ───────── pointer input ───────── */
+let act=null,hover=null,penSeen=false,space=false,pinch=null; const ptrs=new Map();
+const selBox=()=>union([...sel].map(id=>S.get(id)).filter(alive));
+function newObj(type,x,y,extra){ return {id:me+"-"+rid(8),type,z:topZ(),x,y,k:1,c:color,w:curW(),...extra}; }
+let lastLive=0; const live=(m,force)=>{const n=performance.now();if(!force&&n-lastLive<35) return false;lastLive=n;net.send(m);return true};
+cv.addEventListener("pointerdown",e=>{
+  closePops(); ptrs.set(e.pointerId,[e.clientX,e.clientY]); try{cv.setPointerCapture(e.pointerId)}catch{}
+  if(e.pointerType==="pen") penSeen=true;
+  if(e.pointerType==="touch"&&ptrs.size===2){ cancelAct(); const [a,b]=[...ptrs.values()]; pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),m:[(a[0]+b[0])/2,(a[1]+b[1])/2]}; return; }
+  if(ptrs.size>1||act) return;
+  if(editing){ commitEdit(); act={kind:"none"}; return; }
+  const [x,y]=toW(e.clientX,e.clientY);
+  if(e.button===1||e.button===2||space||tool==="hand"||(e.pointerType==="touch"&&penSeen)||(needsEdit(tool)&&!canEdit())){ act={kind:"pan",sx:e.clientX,sy:e.clientY}; cv.style.cursor="grabbing"; return; }
+  if(tool==="laser"){ act={kind:"laser"}; laserAt(me,x,y); return; }
+  if(tool==="pen"||tool==="hl"){ const o=put(newObj(tool,x,y,{pts:[0,0]})); act={kind:"draw",o,sent:2}; return; }
+  if(tool==="erase"){ act={kind:"erase",x,y,ch:[]}; eraseAt(x,y); return; }
+  if(["line","arrow","rect","ell"].includes(tool)){ act={kind:"shape",x,y,o:null}; return; }
+  if(tool==="text"||tool==="note"){ act={kind:"place",x,y}; return; }
+  if(tool==="select"){
+    const b=selBox();
+    if(b){ const [X,Y]=toS(b[2],b[3]); if(Math.hypot(e.clientX-X-5,e.clientY-Y-5)<16){ act={kind:"scale",b,base:bases()}; return; } }
+    let o=pick(x,y); const inBox=b&&x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3];
+    if(e.shiftKey&&o){ sel.has(o.id)?sel.delete(o.id):sel.add(o.id); syncBtns(); return; }
+    if(o&&!sel.has(o.id)){ sel.clear(); sel.add(o.id); } else if(!o&&!inBox){ if(!e.shiftKey) sel.clear(); act={kind:"marquee",x,y,cx:x,cy:y}; syncBtns(); return; }
+    act={kind:"move",x,y,base:bases(),moved:false}; syncBtns();
+  }
+});
+const bases=()=>[...sel].map(id=>snap(S.get(id))).filter(Boolean);
+cv.addEventListener("pointermove",e=>{
+  hover=[e.clientX,e.clientY]; if(tool==="erase") overNeed=true;
+  if(ptrs.has(e.pointerId)) ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinch){ if(ptrs.size<2) return; const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; view.x-=(m[0]-pinch.m[0])/view.s; view.y-=(m[1]-pinch.m[1])/view.s; zoomAt(m[0],m[1],d/(pinch.d||1)); pinch={d,m}; return; }
+  const [x,y]=toW(e.clientX,e.clientY); sendCur(x,y);
+  if(!act) return;
+  if(act.kind==="pan"){ view.x-=(e.clientX-act.sx)/view.s; view.y-=(e.clientY-act.sy)/view.s; act.sx=e.clientX; act.sy=e.clientY; dirty(); }
+  else if(act.kind==="laser") laserAt(me,x,y);
+  else if(act.kind==="draw"){ const o=act.o,p=o.pts; let evs=e.getCoalescedEvents?e.getCoalescedEvents():[]; if(!evs.length) evs=[e];
+    for(const v of evs){ let [a,b]=toW(v.clientX,v.clientY); a-=o.x;b-=o.y; if(e.shiftKey){ p.length=2; act.straight=true; p.push(a,b); continue } if(Math.hypot(a-p[p.length-2],b-p[p.length-1])*view.s>=1.5) p.push(+a.toFixed(2),+b.toFixed(2)); }
+    cache.delete(o); dirty();
+    if(!act.straight&&p.length>act.sent&&live({t:"pt",id:o.id,i:act.sent,p:p.slice(act.sent)})) act.sent=p.length; }
+  else if(act.kind==="erase"){ const n=Math.max(1,Math.ceil(Math.hypot(x-act.x,y-act.y)*view.s/6)); for(let i=1;i<=n;i++) eraseAt(act.x+(x-act.x)*i/n,act.y+(y-act.y)*i/n); act.x=x;act.y=y; }
+  else if(act.kind==="shape"){ let dx=x-act.x,dy=y-act.y; if(!act.o&&Math.hypot(dx,dy)*view.s<4) return;
+    if(e.shiftKey){ if(tool==="rect"||tool==="ell"){ const m=Math.max(Math.abs(dx),Math.abs(dy)); dx=m*(Math.sign(dx)||1); dy=m*(Math.sign(dy)||1); } else { const a=Math.round(Math.atan2(dy,dx)/(Math.PI/12))*Math.PI/12,l=Math.hypot(dx,dy); dx=l*Math.cos(a); dy=l*Math.sin(a); } }
+    if(!act.o) act.o=put(newObj(tool,act.x,act.y,{dx,dy})); else { Object.assign(act.o,{dx,dy}); cache.delete(act.o); patch(act.o); } dirty(); }
+  else if(act.kind==="marquee"){ act.cx=x;act.cy=y; const a=[Math.min(x,act.x),Math.min(y,act.y),Math.max(x,act.x),Math.max(y,act.y)]; sel.clear(); for(const o of list()){ const b=wbox(o); if(b[0]>=a[0]&&b[1]>=a[1]&&b[2]<=a[2]&&b[3]<=a[3]) sel.add(o.id); } overNeed=true; }
+  else if(act.kind==="move"||act.kind==="scale"){ let dx=x-act.x,dy=y-act.y,f=1; if(act.kind==="move"&&!act.moved&&Math.hypot(dx,dy)*view.s<3) return; act.moved=true;
+    if(act.kind==="scale"){ const b=act.b; f=Math.max(.05,Math.max((x-b[0])/(b[2]-b[0]||1),(y-b[1])/(b[3]-b[1]||1))); }
+    const go=performance.now()-lastLive>=35;
+    for(const s of act.base){ const o=S.get(s.id); if(!alive(o)) continue; if(act.kind==="move"){o.x=s.x+dx;o.y=s.y+dy}else{o.x=act.b[0]+(s.x-act.b[0])*f;o.y=act.b[1]+(s.y-act.b[1])*f;o.k=s.k*f} if(go) patch(o,true); }
+    dirty(); }
+});
+function patch(o,force){ o.v++; o.by=me; live({t:"patch",id:o.id,v:o.v,by:me,x:o.x,y:o.y,k:o.k,dx:o.dx,dy:o.dy},force); }
+function up(e){ ptrs.delete(e.pointerId); if(pinch){ if(!ptrs.size) pinch=null; return; } if(ptrs.size) return; endAct(e); }
+cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
+cv.addEventListener("pointerleave",()=>{hover=null;overNeed=true});
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+function endAct(){
+  const a=act; act=null; if(!a) return;
+  if(a.kind==="pan") setCursor();
+  else if(a.kind==="draw"||(a.kind==="shape"&&a.o)){ if(alive(S.get(a.o.id))){ const o=put({...a.o}); record([{id:o.id,a:null,b:snap(o)}]); } }
+  else if(a.kind==="erase") record(a.ch);
+  else if(a.kind==="place") openEdit(tool==="note"?newObj("note",a.x-NOTE/2,a.y-NOTE/2,{text:""}):newObj("text",a.x,a.y-curW()*.6,{text:""}),true);
+  else if((a.kind==="move"||a.kind==="scale")&&a.moved){ const ch=[]; for(const s of a.base){ const o=S.get(s.id); if(alive(o)){ const n=put({...o}); ch.push({id:s.id,a:s,b:snap(n)}); } } record(ch); }
+  syncBtns();
+}
+function cancelAct(){ const a=act; act=null; if(!a) return; if((a.kind==="draw"||a.kind==="shape")&&a.o) put({id:a.o.id,type:"x",z:0,del:true}); else if(a.kind==="erase"||a.kind==="move"||a.kind==="scale"){ act=a; endAct(); } }
+const setCursor=()=>{cv.style.cursor={select:"default",hand:"grab",erase:"none",text:"text"}[tool]||"crosshair"};
+function eraseAt(x,y){ for(const o of list().slice()) if(hit(o,x,y,10/view.s)){ act.ch.push({id:o.id,a:snap(o),b:null}); put({id:o.id,type:"x",z:0,del:true}); } }
+cv.addEventListener("dblclick",e=>{ if(tool!=="select"||!canEdit()) return; const o=pick(...toW(e.clientX,e.clientY)); if(o&&(o.type==="text"||o.type==="note")) openEdit({...o},false); });
+function laserAt(id,x,y){ let t=trails.get(id); if(!t) trails.set(id,t=[]); t.push({x,y,t:performance.now()}); if(t.length>400) t.shift(); }
+let curT=0; function sendCur(x,y){ const n=performance.now(); if(n-curT<40) return; curT=n; net.send({t:"cur",x,y,laser:!!act&&act.kind==="laser"}); }
+
+function zoomAt(sx,sy,f){ const [x,y]=toW(sx,sy); view.s=clamp(view.s*f,.08,8); view.x=x-(sx-W/2)/view.s; view.y=y-(sy-H/2)/view.s; dirty(); placeEdit(); }
+function fit(b,pad=60){ if(!b){view.x=view.y=0;view.s=1}else{ view.x=(b[0]+b[2])/2; view.y=(b[1]+b[3])/2; view.s=clamp(Math.min((W-pad)/(b[2]-b[0]||1),(H-pad*3)/(b[3]-b[1]||1)),.08,2); } dirty(); placeEdit(); }
+cv.addEventListener("wheel",e=>{ e.preventDefault(); const u=e.deltaMode===1?16:1; if(e.ctrlKey||e.metaKey) zoomAt(e.clientX,e.clientY,Math.exp(-clamp(e.deltaY*u,-60,60)*.01)); else { view.x+=(e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX)*u/view.s; if(!e.shiftKey||e.deltaX) view.y+=e.deltaY*u/view.s; dirty(); placeEdit(); } },{passive:false});
+let gs=1; addEventListener("gesturestart",e=>{e.preventDefault();gs=1}); addEventListener("gesturechange",e=>{e.preventDefault();if(ptrs.size) return;zoomAt(e.clientX,e.clientY,e.scale/gs);gs=e.scale});
+$("zIn").onclick=()=>zoomAt(W/2,H/2,1.25); $("zOut").onclick=()=>zoomAt(W/2,H/2,.8); $("zoomPct").onclick=()=>fit(union(list()));
+
+/* ───────── text editing ───────── */
+let editing=null,editIsNew=false,ta=null;
+function openEdit(o,isNew){ editing=o; editIsNew=isNew; sel.clear(); ta=document.createElement("textarea"); ta.id="edit"; ta.value=o.text; ta.spellcheck=false; ta.setAttribute("aria-label","Text"); if(o.type==="note") ta.className="note";
+  ta.oninput=placeEdit; ta.onblur=()=>setTimeout(()=>{ if(ta&&document.activeElement!==ta&&document.hasFocus()&&!$("tray").contains(document.activeElement)) commitEdit(); },0);
+  ta.onkeydown=e=>{ e.stopPropagation(); if(e.key==="Escape"||(e.key==="Enter"&&(e.metaKey||e.ctrlKey))){e.preventDefault();commitEdit()} };
+  document.body.append(ta); placeEdit(); ta.focus(); dirty(); syncBtns(); }
+function placeEdit(){ if(!editing) return; const o=editing; o.text=ta.value; cache.delete(o); const g=geo(o),[x,y]=toS(o.x,o.y),note=o.type==="note";
+  Object.assign(ta.style,{left:x+"px",top:y+"px",transform:`scale(${o.k*view.s})`,width:(note?NOTE:g.box[2]+fsize(o)*.6)+"px",height:(note?NOTE:g.box[3])+"px",fontSize:(note?g.f:fsize(o))+"px",color:note?INKS[0]:o.c,background:note?noteFill(o.c):"transparent"}); }
+function commitEdit(){ if(!editing) return; const o=editing,old=S.get(o.id); o.text=ta.value; editing=null; const t=ta; ta=null; t.remove(); cache.delete(o);
+  if(!canEdit()){dirty();return}
+  if(!o.text.trim()&&(o.type==="text"||editIsNew)){ if(!editIsNew&&alive(old)) removeIds([o.id]); }
+  else if(editIsNew||(alive(old)&&(old.text!==o.text||old.c!==o.c))){ const a=editIsNew?null:snap(old),n=put(editIsNew?{...o}:{...old,text:o.text,c:o.c}); record([{id:o.id,a,b:snap(n)}]); }
+  if(editIsNew&&o.text.trim()){ tool="select"; sel.add(o.id); setCursor(); } dirty(); syncBtns(); }
+
+/* ───────── keyboard, paste, drop ───────── */
+addEventListener("keydown",e=>{
+  if(!started||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const mod=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();
+  if(mod){ if(k==="z"){e.preventDefault();e.shiftKey?redo():undo()} else if(k==="y"){e.preventDefault();redo()} else if(k==="a"&&canEdit()){e.preventDefault();setTool("select");list().forEach(o=>sel.add(o.id));syncBtns()}
+    else if(k==="="||k==="+"){e.preventDefault();zoomAt(W/2,H/2,1.25)} else if(k==="-"){e.preventDefault();zoomAt(W/2,H/2,.8)} else if(k==="0"){e.preventDefault();fit(union(list()))} return; }
+  if(k===" "&&e.target.tagName!=="BUTTON"){ space=true; cv.style.cursor="grab"; e.preventDefault(); return; }
+  if((k==="delete"||k==="backspace")&&sel.size&&canEdit()){ e.preventDefault(); removeIds([...sel]); return; }
+  if(k==="escape"){ sel.clear(); closePops(); syncBtns(); return; }
+  const t=TOOLS.find(t=>t&&t[2].toLowerCase()===k); if(t&&!act) setTool(t[0]);
+});
+addEventListener("keyup",e=>{ if(e.key===" "){space=false;setCursor()} });
+addEventListener("paste",e=>{ if(!started||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; const f=[...e.clipboardData.files].find(f=>f.type.startsWith("image/")); if(f){e.preventDefault();addImage(f);return}
+  const s=e.clipboardData.getData("text/plain"); if(s&&canEdit()){ const o=put({...newObj("text",view.x-100,view.y-20,{text:s.slice(0,5000)}),w:SIZES.text[0]}); record([{id:o.id,a:null,b:snap(o)}]); setTool("select"); sel.add(o.id); syncBtns(); } });
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{ e.preventDefault(); if(!started) return; const f=[...e.dataTransfer.files].find(f=>f.type.startsWith("image/")); if(f) addImage(f,toW(e.clientX,e.clientY)); });
+async function addImage(file,at){
+  if(!canEdit()) return toast("Drawing is paused by your teacher.");
+  const url=URL.createObjectURL(file);
+  try{ const im=new Image(); im.src=url; await im.decode(); const q=Math.min(1,1400/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement("canvas"); c.width=Math.max(1,im.naturalWidth*q); c.height=Math.max(1,im.naturalHeight*q);
+    const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height);
+    const r=Math.min(1,W*.6/view.s/c.width,H*.6/view.s/c.height),dx=c.width*r,dy=c.height*r,p=at||[view.x,view.y];
+    const o=put(newObj("img",p[0]-dx/2,p[1]-dy/2,{dx,dy,src:c.toDataURL("image/jpeg",.85)})); record([{id:o.id,a:null,b:snap(o)}]); setTool("select"); sel.add(o.id); syncBtns();
+  }catch{ toast("That image couldn't be opened. Try a PNG or JPEG."); } finally{ URL.revokeObjectURL(url); }
+}
+$("imgFile").onchange=e=>{ if(e.target.files[0]) addImage(e.target.files[0]); e.target.value=""; };
+
+/* ───────── menu ───────── */
+function closePops(){ $("menu").hidden=$("share").hidden=true; $("menuBtn").setAttribute("aria-expanded",false); $("status").setAttribute("aria-expanded",false); }
+function pop(id,btn){ const o=$(id).hidden; closePops(); $(id).hidden=!o; $(btn).setAttribute("aria-expanded",o); }
+$("menuBtn").onclick=()=>pop("menu","menuBtn"); $("status").onclick=()=>pop("share","status");
+document.querySelectorAll("[data-bg]").forEach(b=>b.onclick=()=>{ if(canEdit()) setMeta("_bg",b.dataset.bg); else toast("Drawing is paused by your teacher."); });
+function download(blob,name){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000); }
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const MENU={
+  image(){ $("imgFile").click(); },
+  png(){ const b=union(list()); if(!b) return toast("The board is empty."); const pad=40,w=b[2]-b[0]+2*pad,h=b[3]-b[1]+2*pad,s=Math.min(2,6000/w,6000/h),c=document.createElement("canvas"); c.width=w*s;c.height=h*s; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.scale(s,s); x.translate(pad-b[0],pad-b[1]); list().forEach(o=>paint(x,o)); c.toBlob(bl=>download(bl,`whiteboard-${stamp()}.png`)); },
+  save(){ download(new Blob([JSON.stringify({whiteboard:1,bg:meta("_bg","dots"),objects:list()})],{type:"application/json"}),`whiteboard-${stamp()}.json`); },
+  open(){ $("boardFile").click(); },
+  view(){ sendView(); toast("Everyone now sees your part of the board."); },
+  lock(){ const l=!meta("_lock",false); setMeta("_lock",l); toast(l?"Students can watch but not draw.":"Students can draw again."); },
+  clear(){ if(removeIds(list().map(o=>o.id))) toast("Board cleared. Undo brings it back."); },
+  leave(){ passes.clear(); saveNow(); location.hash=""; location.reload(); }
+};
+document.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{ commitEdit(); closePops(); MENU[b.dataset.m](); });
+$("boardFile").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  try{ const j=JSON.parse(await f.text()); if(!j.whiteboard||!Array.isArray(j.objects)) throw 0; const objs=j.objects.map(clean).filter(alive).map(o=>({...o,id:me+"-"+rid(8)}));
+    const ch=list().map(o=>({id:o.id,a:snap(o),b:null})); putMany(ch.map(c=>({id:c.id,type:"x",z:0,del:true}))); putMany(objs); record(ch.concat(objs.map(o=>({id:o.id,a:null,b:snap(o)})))); if(j.bg) setMeta("_bg",String(j.bg)); fit(union(list())); sendView();
+  }catch{ toast("That file isn't a saved whiteboard."); } };
+
+/* ───────── autosave (board owner only, in this browser) ───────── */
+let saveT,saveWarned=false; function saveSoon(){ if(isHost&&started){ clearTimeout(saveT); saveT=setTimeout(saveNow,1200); } }
+function saveNow(){ if(!isHost||!started) return; savePasses(); const ok=store.set("wb-board",{room,token:net.token,key:net.key,objs:[...S.values()].filter(o=>!o.del)}); if(!ok&&!saveWarned){ saveWarned=true; toast("This board is too big to autosave. Use Menu → Save board to a file.",7000); } }
+addEventListener("pagehide",()=>{ if(!started) return; if(editing) commitEdit(); saveNow(); net.close(); });
+
+/* ───────── connection: browsers talk directly over WebRTC; the owner relays between students ───────── */
+const people=new Map();
+/* Board identity. The owner's browser holds a private key, and the board code is a slow hash of the matching public key.
+   Before a joining browser sends anything, the owner must sign a fresh challenge together with both ends' connection
+   fingerprints. Someone who only knows the code, or who sits in the middle of the connection, cannot produce that. */
+const NOCRYPTO="This browser can't check boards securely here. Use an https:// address, or open the file directly.";
+const EC={name:"ECDSA",namedCurve:"P-256"}, SIG={name:"ECDSA",hash:"SHA-256"}, enc=t=>new TextEncoder().encode(t);
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))), unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function codeFor(pub){ const k=await crypto.subtle.importKey("raw",enc(pub),"PBKDF2",false,["deriveBits"]);
+  const b=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:enc("shared-whiteboard-code"),iterations:300000},k,40));
+  let n=0n,o=""; for(const x of b) n=n<<8n|BigInt(x); for(let i=0;i<8;i++){ o="ABCDEFGHIJKMNPQRSTUVWXYZ23456789"[Number(n&31n)]+o; n>>=5n; } return o; }
+async function makeKey(){ const k=await crypto.subtle.generateKey(EC,true,["sign","verify"]); return {pub:b64(await crypto.subtle.exportKey("raw",k.publicKey)),jwk:await crypto.subtle.exportKey("jwk",k.privateKey)}; }
+const prints=d=>[...new Set((d.sdp.match(/fingerprint[^\r\n]*/gi)||[]).map(x=>x.toLowerCase().replace(/\s+/g," ")))].sort().join();
+const claim=(nonce,offer,answer)=>enc(JSON.stringify(["wb-proof",room,nonce,prints(offer),prints(answer)]));
+async function prove(l,nonce){ const pc=l.pc; l.send({t:"proof",pub:net.key.pub,sig:b64(await crypto.subtle.sign(SIG,net.signKey,claim(nonce,pc.remoteDescription,pc.localDescription)))}); }
+async function genuine(l,m){ try{ if(await codeFor(String(m.pub))!==room) return false; const k=await crypto.subtle.importKey("raw",unb64(m.pub),EC,false,["verify"]);
+  return await crypto.subtle.verify(SIG,k,unb64(String(m.sig)),claim(l.nonce,l.pc.localDescription,l.pc.remoteDescription)); }catch{ return false; } }
+const passes=new Map();                  // secret of an admitted browser -> when it was last connected
+const GRACE=10*60*1000;                  // someone admitted can return without asking for this long after dropping out
+const here=p=>[...net.links.values()].some(l=>l.person&&l.pass===p);
+const passOK=p=>passes.has(p)&&(here(p)||Date.now()-passes.get(p)<GRACE);
+// kept for this tab only: survives a refresh, but not closing the tab or leaving the board
+function savePasses(){ try{ sessionStorage.setItem("wb-pass",JSON.stringify({room,p:[...passes].map(([p,t])=>[p,here(p)?Date.now():t])})); }catch{} }
+function loadPasses(){ try{ const j=JSON.parse(sessionStorage.getItem("wb-pass")); if(j&&j.room===room) for(const [p,t] of j.p) passes.set(String(p),num(t)); }catch{} }
+const myPass=rid(24);                    // this browser's own secret; only ever sent to the board owner
+class Link{                              // one data channel, with chunking and back-pressure
+  constructor(dst,cid){ this.dst=dst; this.cid=cid; this.q=[]; this.buf=""; this.chain=Promise.resolve(); this.open=false;
+    const pc=this.pc=new RTCPeerConnection({iceServers:ICE});
+    pc.onicecandidate=e=>{ if(e.candidate) net.signal("CANDIDATE",dst,{candidate:e.candidate.toJSON(),type:"data",connectionId:cid}); };
+    pc.onconnectionstatechange=()=>{ if(pc.connectionState==="failed") this.drop(); clearTimeout(this.lost); if(pc.connectionState==="disconnected") this.lost=setTimeout(()=>this.drop(),8000); }; }
+  bind(ch){ this.ch=ch; ch.bufferedAmountLowThreshold=262144; ch.onbufferedamountlow=()=>this.pump(); ch.onopen=()=>{this.open=true;this.onopen&&this.onopen();this.pump()}; ch.onclose=()=>this.drop();
+    ch.onmessage=e=>{ if(typeof e.data!=="string") return; this.buf+=e.data.slice(1); if(this.buf.length>(isHost&&!this.ready?5000:6e7)) return this.drop(); if(e.data[0]==="E"){ const s=this.buf; this.buf=""; let m; try{m=JSON.parse(s)}catch{return} if(m&&typeof m==="object") this.onmsg(m); } }; }
+  send(m){ if(this.dead) return; if(m.t==="cur"&&this.q.length) return; const s=JSON.stringify(m); let i=0; do{ const p=s.slice(i,i+=16000); this.q.push((i>=s.length?"E":"M")+p); }while(i<s.length); this.pump(); }
+  pump(){ if(!this.open) return; while(this.q.length&&this.ch.readyState==="open"&&this.ch.bufferedAmount<1048576) this.ch.send(this.q.shift()); }
+  run(f){ this.chain=this.chain.then(f).catch(()=>{}); }
+  drop(){ if(this.dead) return; this.dead=true; this.open=false; clearTimeout(this.lost); try{this.pc.close()}catch{} this.onclose&&this.onclose(); }
+}
+const net={
+  ws:null,id:"",token:"",links:new Map(),up:null,joined:false,closed:false,backoff:1000,
+  // the service only forwards messages in the full PeerJS format, so keep these payload fields as they are
+  signal(type,dst,payload){ if(this.ws&&this.ws.readyState===1) this.ws.send(JSON.stringify({type,dst,payload})); },
+  send(m,except){ if(isHost){ for(const l of this.links.values()) if(l!==except&&l.ready) l.send(m); } else if(this.up&&this.up.open&&this.joined) this.up.send(m); },
+  close(){ this.closed=true; for(const l of this.links.values()) l.drop(); if(this.up) this.up.drop(); if(this.ws) this.ws.close(); },
+  connect(id){ this.id=id; clearInterval(this.hb); const ws=this.ws=new WebSocket(`${BROKER}?key=peerjs&id=${encodeURIComponent(id)}&token=${this.token}&version=1.5.4`);
+    ws.onmessage=e=>{ let m; try{m=JSON.parse(e.data)}catch{return} this.onsignal(m); };
+    ws.onclose=()=>{ clearInterval(this.hb); if(this.ws!==ws||this.closed) return; this.online=false; status(); if(!isHost&&this.up&&this.up.open) return; clearTimeout(this.rt); this.rt=setTimeout(()=>this.connect(this.id),this.backoff); this.backoff=Math.min(this.backoff*1.7,15000); if(!isHost) joinFail("Can't reach the connection service. Check your internet; still trying…",true); };
+    this.hb=setInterval(()=>{ if(ws.readyState===1) ws.send('{"type":"HEARTBEAT"}'); },5000); },
+  onsignal(m){
+    if(m.type==="OPEN"){ this.online=true; this.backoff=1000; status(); if(!isHost){ if(!this.everJoined) joinFail("Connecting to the board…",true); this.dial(); } return; }
+    if(m.type==="ID-TAKEN"){ this.taken=(this.taken||0)+1; if(isHost&&this.taken>2) toast("This board's code is in use somewhere else. Close any other tab that has it open, or start a new board.",8000); return; }
+    const p=m.payload||{};
+    if(isHost){
+      if(m.type==="OFFER"&&p.sdp){ const old=this.links.get(m.src); if(old) old.drop(); const l=new Link(m.src,String(p.connectionId)); this.links.set(m.src,l); l.pc.ondatachannel=e=>l.bind(e.channel); l.onmsg=x=>hostMsg(l,x);
+        l.onclose=()=>{ if(this.links.get(m.src)===l) this.links.delete(m.src); if(l.pend){ l.pend=null; knocks(); } if(l.person){ if(passes.has(l.pass)) passes.set(l.pass,Date.now()); people.delete(l.person); trails.delete(l.person); if(!this.closed) toast(`${l.name} left`); roster(); } };
+        setTimeout(()=>{ if(!l.person&&!l.pend) l.drop(); },45000);
+        l.run(async()=>{ await l.pc.setRemoteDescription({type:"offer",sdp:p.sdp.sdp}); await l.pc.setLocalDescription(await l.pc.createAnswer()); this.signal("ANSWER",m.src,{sdp:{type:"answer",sdp:l.pc.localDescription.sdp},type:"data",connectionId:l.cid}); }); }
+      else if(m.type==="CANDIDATE"){ const l=this.links.get(m.src); if(l&&l.cid===p.connectionId) l.run(()=>l.pc.addIceCandidate(p.candidate)); }
+    } else { const l=this.up; if(!l) return;
+      if(m.type==="EXPIRE"&&!l.open&&!l.answered){ l.drop(); if(!this.joined&&!this.everJoined) joinFail("No open board has that code. Check the code, and that your teacher has the board open.",false); }
+      else if(p.connectionId!==l.cid) return;
+      else if(m.type==="ANSWER"){ l.answered=true; l.run(()=>l.pc.setRemoteDescription({type:"answer",sdp:p.sdp.sdp})); }
+      else if(m.type==="CANDIDATE") l.run(()=>l.pc.addIceCandidate(p.candidate)); }
+  },
+  dial(){ if(this.up&&!this.up.dead) return; const l=this.up=new Link("cowb-"+room.toLowerCase(),"dc_"+rid(12)); l.bind(l.pc.createDataChannel("board",{ordered:true}));
+    l.nonce=rid(24); l.onopen=()=>l.send({t:"hi",n:l.nonce});
+    l.onmsg=async m=>{ if(l.ok) return clientMsg(m); if(m.t!=="proof"||l.checking) return; l.checking=true;
+      const good=await genuine(l,m); if(l.dead) return;
+      if(good){ l.ok=true; l.send({t:"hello",id:me,pass:myPass,name:myName,color:myColor}); return; }
+      l.drop(); const s="Someone else is using this code. It isn't your teacher's board, so nothing was sent. Ask your teacher for a new code."; if(this.everJoined) toast(s,8000); else joinFail(s,false); };
+    const to=setTimeout(()=>{ if(!l.ok){ const a=l.answered,o=l.open; l.drop(); if(!this.everJoined) joinFail(o?"The board connected but couldn't prove it belongs to your teacher. Ask them for a new code.":a?"Found the board, but this network blocks the direct connection. Try another Wi-Fi or a phone hotspot.":"The board didn't answer. Check the code, and that your teacher has the board open.",false); } },25000);
+    l.onclose=()=>{ clearTimeout(to); const w=this.waiting; this.joined=this.waiting=false; if(this.closed) return; if(w&&!this.everJoined) joinFail("The connection closed before you were let in. Try joining again.",false); for(const p of people.values()) p.cur=null; status(); if(this.everJoined) setTimeout(()=>{ if(this.closed) return; if(this.ws&&this.ws.readyState===1) this.dial(); else { clearTimeout(this.rt); this.connect(this.id); } },2500); };
+    l.run(async()=>{ await l.pc.setLocalDescription(await l.pc.createOffer()); this.signal("OFFER",l.dst,{sdp:{type:"offer",sdp:l.pc.localDescription.sdp},type:"data",connectionId:l.cid,label:l.cid,reliable:true,serialization:"binary"}); }); }
+};
+const viewMsg=()=>({t:"view",x:view.x,y:view.y,w:W/view.s,h:H/view.s}), sendView=()=>net.send(viewMsg());
+const rosterMsg=()=>({t:"roster",p:[...people.values()].map(({id,name,color})=>({id,name,color}))});
+function roster(){ net.send(rosterMsg()); status(); }
+function applyLive(m,from){                // returns true when the message should be passed on
+  if(m.t==="set") return receive(m.o).length>0;
+  if(m.t==="pt"){ const o=S.get(m.id); if(!o||!o.pts||!Array.isArray(m.p)||m.i!==o.pts.length||m.p.length%2) return false; for(const n of m.p) o.pts.push(num(n)); cache.delete(o); dirty(); return true; }
+  if(m.t==="patch"){ const o=S.get(m.id); if(!alive(o)||!Number.isFinite(m.v)||!newer({v:m.v,by:String(m.by)},o)) return false; o.v=m.v;o.by=String(m.by).slice(0,20); for(const f of["x","y","k","dx","dy"]) if(Number.isFinite(m[f])) o[f]=m[f]; cache.delete(o); dirty(); return true; }
+  if(m.t==="cur"){ const p=people.get(from); if(!p||!Number.isFinite(m.x)||!Number.isFinite(m.y)) return false; p.cur={x:m.x,y:m.y,laser:!!m.laser}; if(m.laser) laserAt(from,m.x,m.y); overNeed=true; return true; }
+  return false;
+}
+function admit(l,h){
+  for(const o of [...net.links.values()]) if(o!==l&&o.person===h.id){ if(o.pass&&o.pass===h.pass) o.drop(); else return turnAway(l,"denied"); }
+  l.pend=null; l.person=h.id; l.pass=h.pass; l.name=h.name; if(h.pass) passes.set(h.pass,Date.now());
+  people.set(h.id,{id:h.id,name:h.name,color:h.color});
+  for(const o of S.values()) l.send({t:"set",o:[o]}); l.send(viewMsg()); l.send({t:"ready"}); l.ready=true;
+  knocks(); roster(); saveSoon(); toast(`${l.name} joined`);
+}
+function turnAway(l,why){ l.gone=true; l.pend=null; l.ready=false; if(l.pass) passes.delete(l.pass);
+  if(l.person){ people.delete(l.person); trails.delete(l.person); l.person=null; roster(); }
+  l.send({t:why}); setTimeout(()=>l.drop(),600); knocks(); saveSoon(); overNeed=true; }
+function knocks(){
+  const box=$("knock"),wait=[...net.links.values()].filter(l=>l.pend);
+  for(const e of [...box.children]) if(!wait.includes(e.link)) e.remove();
+  for(const l of wait){ if([...box.children].some(e=>e.link===l)) continue;
+    const e=mk("div","",'<p></p><div class="acts"><button class="btn">Admit</button><button class="btn quiet">Decline</button></div>',{}); e.link=l;
+    e.firstChild.textContent=`${l.pend.name} wants to join`;
+    if([...people.values()].some(p=>p.name.toLowerCase()===l.pend.name.toLowerCase())) e.firstChild.append(mk("small","","Someone with this name is already on the board.",{}));
+    const [yes,no]=e.querySelectorAll("button"); yes.onclick=()=>l.pend&&admit(l,l.pend); no.onclick=()=>turnAway(l,"denied"); box.append(e); }
+  document.title=(wait.length?`(${wait.length}) Wants to join – `:"")+"Shared Whiteboard";
+}
+/* Checked here, on the owner's side, because a student can change anything on their own page. Refused edits are not
+   passed on, and the student's copy is put back to match the board. */
+function allowed(l,m){
+  const lock=meta("_lock",false),arr=m.t==="set"?(Array.isArray(m.o)?m.o:[]):[m];
+  const good=arr.filter(o=>{ if(!o||typeof o.id!=="string"||o.id.length>40) return false; const c=S.get(o.id);
+    if(c&&m.t==="set"&&c.v===o.v&&c.by===o.by) return false;
+    const ok=!lock&&o.id!=="_lock"&&(o.type!=="meta"||o.id==="_bg")&&(m.t==="pt"||(Number.isFinite(o.v)&&o.v<=(c?c.v:0)+1e5));
+    if(!ok) putBack(l,o.id); return ok; });
+  return good.length?(m.t==="set"?{t:"set",o:good}:m):null;
+}
+function putBack(l,id){ if(!l.fix){ l.fix=new Set(); setTimeout(()=>{ const o=[],del=[]; for(const i of l.fix){ const c=S.get(i); c?o.push(c):del.push(i); } l.fix=null; if(l.person) l.send({t:"force",o,del}); },150); } l.fix.add(id); }
+function hostMsg(l,m){
+  if(m.t==="hi"){ if(!l.hi){ l.hi=true; prove(l,String(m.n).slice(0,64)).catch(()=>l.drop()); } return; }
+  if(m.t==="hello"){ if(l.person||l.pend||l.gone) return;
+    const h={id:String(m.id||"").slice(0,20),pass:String(m.pass||"").slice(0,40),name:String(m.name||"").trim().slice(0,24)||"Student",color:/^#[0-9a-f]{6}$/i.test(m.color)?m.color:INKS[1]};
+    if(!h.id||h.id===me) return l.drop();
+    if(h.pass&&passOK(h.pass)) return admit(l,h);
+    if([...net.links.values()].filter(o=>o.pend).length>=8) return turnAway(l,"denied");
+    l.pend=h; l.send({t:"wait"}); knocks(); return; }
+  if(!l.person) return;
+  if(m.t==="set"||m.t==="pt"||m.t==="patch"){ m=allowed(l,m); if(!m) return; }
+  if(applyLive(m,l.person)) net.send(m.t==="cur"?{...m,from:l.person}:m,l);
+}
+function sentAway(s){                    // stop, and go back to the first screen with an explanation
+  net.waiting=false; if(!started){ net.up.drop(); joinFail(s,false); return; }
+  try{sessionStorage.setItem("wb-msg",s)}catch{} net.close(); location.reload(); }
+function clientMsg(m){
+  if(m.t==="wait"){ net.waiting=true; joinFail("Waiting for your teacher to let you in…",true); status(); return; }
+  if(m.t==="force"){ if(act&&act.kind!=="pan"&&act.kind!=="laser") act=null;
+    for(const r of Array.isArray(m.o)?m.o:[]){ const o=clean(r); if(o) S.set(o.id,o); } for(const id of Array.isArray(m.del)?m.del:[]) S.delete(id);
+    for(const id of [...sel]) if(!alive(S.get(id))) sel.delete(id); touch(); syncMeta(); return; }
+  if(m.t==="denied") return sentAway("Your teacher didn't let you in. Check with them, then try again.");
+  if(m.t==="removed") return sentAway("Your teacher removed you from the board.");
+  if(m.t==="ready"){ const again=net.everJoined; net.joined=net.everJoined=true; net.waiting=false; if(again) for(const o of S.values()) net.send({t:"set",o:[o]}); else enter(); status(); return; }
+  if(m.t==="view"){ if([m.x,m.y,m.w,m.h].every(Number.isFinite)&&!(net.everJoined&&!net.joined)){ view.x=m.x;view.y=m.y;view.s=clamp(Math.min(W/m.w,H/m.h),.08,8); dirty(); placeEdit(); } return; }
+  if(m.t==="roster"){ if(!Array.isArray(m.p)) return; const old=new Map(people); people.clear(); for(const p of m.p) people.set(String(p.id),{id:String(p.id),name:String(p.name).slice(0,24),color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:INKS[1],cur:old.get(String(p.id))?.cur}); status(); overNeed=true; return; }
+  applyLive(m,m.from===undefined?hostId():String(m.from));
+}
+const hostId=()=>people.keys().next().value;   // the owner is always first on the list
+function status(){
+  if(!started) return; let s,c; const n=people.size;
+  if(isHost){ if(n>1){s=`${n} people here`;c="on"} else if(net.online){s="Waiting for student";c=""} else {s="Connecting…";c="off"} }
+  else if(net.joined){s=`${n} people here`;c="on"} else if(net.waiting){s="Waiting to be let in";c=""} else {s="Reconnecting…";c="off"}
+  $("statusTxt").textContent=s; $("dot").className=c;
+  $("people").replaceChildren(...[...people.values()].map(p=>{const li=document.createElement("li"),i=document.createElement("i");i.style.background=p.color;li.append(i,p.name+(p.id===me?" (you)":""));
+    if(isHost&&p.id!==me){ const b=mk("button","rm","Remove",{"aria-label":"Remove "+p.name}); b.onclick=()=>{ const l=[...net.links.values()].find(l=>l.person===p.id); if(l){ turnAway(l,"removed"); toast(`${p.name} was removed`); } }; li.append(b); }
+    return li}));
+}
+
+/* ───────── home screen ───────── */
+function enter(){ started=true; $("home").hidden=true; $("ui").hidden=false; document.querySelectorAll(".host").forEach(e=>e.hidden=!isHost); $("hostShare").hidden=!isHost; syncMeta(); setCursor(); dirty(); status(); }
+function setName(def){ myName=$("nameIn").value.trim()||def; store.set("wb-name",$("nameIn").value.trim()); }
+const pretty=r=>r.slice(0,4)+"-"+r.slice(4);
+async function host(saved){
+  if(!crypto.subtle) return joinFail(NOCRYPTO,false);
+  $("startBtn").disabled=$("contBtn").disabled=$("joinBtn").disabled=true;
+  try{ const keep=saved&&saved.key&&String(saved.room).length===8;   // boards saved by older versions get a new, checkable code
+    net.key=keep?saved.key:await makeKey(); net.signKey=await crypto.subtle.importKey("jwk",net.key.jwk,EC,false,["sign"]);
+    room=keep?saved.room:await codeFor(net.key.pub); net.token=keep?saved.token:rid(12);
+  }catch{ return joinFail("The board couldn't be started. Refresh the page and try again.",false); }
+  setName("Teacher"); isHost=true; loadPasses();
+  if(saved) for(const r of saved.objs){ const o=clean(r); if(o) S.set(o.id,o); }
+  people.set(me,{id:me,name:myName,color:myColor}); $("code").textContent=pretty(room);
+  if(location.protocol.startsWith("http")){ $("shareHelp").textContent="Send them the link or this code. You choose who to let in."; $("copyBtn").textContent="Copy link"; }
+  enter(); if(saved) fit(union(list())); saveSoon(); net.connect("cowb-"+room.toLowerCase()); pop("share","status");
+}
+$("copyBtn").onclick=async()=>{ const t=location.protocol.startsWith("http")?location.href.split("#")[0]+"#"+room:pretty(room); try{ await navigator.clipboard.writeText(t); toast("Copied"); }catch{ getSelection().selectAllChildren($("code")); toast("Press Ctrl+C or ⌘C to copy the code."); } };
+function joinFail(s,info){ if(started) return; $("homeMsg").textContent=s; $("homeMsg").className=info?"info":""; $("homeMsg").hidden=false; if(!info){ $("joinBtn").disabled=$("startBtn").disabled=$("contBtn").disabled=false; $("joinBtn").textContent="Join"; } }
+$("startBtn").onclick=()=>{ if(store.get("wb-board")?.objs?.some(alive)&&!$("startBtn").dataset.sure){ $("startBtn").dataset.sure=1; $("startBtn").textContent="Start new and replace my last board"; return; } host(); };
+$("contBtn").onclick=()=>{ const b=store.get("wb-board"); b?host(b):host(); };
+$("joinRow").onsubmit=e=>{ e.preventDefault(); const r=$("codeIn").value.toUpperCase().replace(/[^A-Z0-9]/g,""); if(r.length!==8) return joinFail("Codes have 8 letters and numbers, like ABCD-EFGH.",false);
+  if(!crypto.subtle) return joinFail(NOCRYPTO,false);
+  setName("Student"); room=r; joinFail("Connecting to the board…",true); $("joinBtn").disabled=$("startBtn").disabled=$("contBtn").disabled=true; $("joinBtn").textContent="Joining…";
+  if(net.ws&&net.ws.readyState===1) net.dial(); else { net.token=rid(12); net.connect("cowb-u-"+rid(14)); } };
+$("nameIn").value=store.get("wb-name")||""; $("contBtn").hidden=!store.get("wb-board")?.objs?.some(alive);
+if(/^#[a-z0-9]{8}$/i.test(location.hash)) $("codeIn").value=pretty(location.hash.slice(1).toUpperCase());
+try{ const m=sessionStorage.getItem("wb-msg"); if(m){ sessionStorage.removeItem("wb-msg"); joinFail(m,false); } }catch{}
+resize(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
